@@ -1,0 +1,8 @@
+{
+  "name": "pir-stock-lookup",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Educational two-server XOR private information retrieval stock lookup demo",
+  "scripts": { "start": "node server.js", "start:mirror": "node mirror.js" },
+  "engines": { "node": ">=18" }
+}
