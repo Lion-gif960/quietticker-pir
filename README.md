@@ -23,25 +23,16 @@ For either server, its query is uniformly distributed for every target index, so
 ## Architecture
 
 ```mermaid
-sequenceDiagram
-  actor User
-  participant Browser as Browser client
-  participant A as Mirror API /api/server1
-  participant B as Mirror API /api/server2
-  User->>Browser: Select symbol locally
-  Browser->>Browser: Generate r with Web Crypto; form q1=r, q2=r XOR e_i
-  par Independent query shares
-    Browser->>A: q1 (bit vector)
-    A->>A: XOR selected rows
-    A-->>Browser: a1 (fixed-width bytes)
-  and
-    Browser->>B: q2 (bit vector)
-    B->>B: XOR selected rows
-    B-->>Browser: a2 (fixed-width bytes)
-  end
-  Browser->>Browser: XOR a1 and a2; decode row
-  Browser-->>User: Display sample price
+flowchart LR
+  U[User selects a stock] --> C[Browser client]
+  C -->|Random share q1| A[Mirror A]
+  C -->|Random share q2| B[Mirror B]
+  A -->|Answer a1| R[Browser XORs answers]
+  B -->|Answer a2| R
+  R --> O[Selected record]
 ```
+
+The browser creates `q1 = r` and `q2 = r XOR e_i`, where `e_i` identifies the selected row. Each mirror returns the XOR of its selected database rows; the browser XORs those answers to recover the record.
 
 In this classroom build, A and B are routes in the same process. For a deployment that demonstrates independent trust domains, move the endpoints to separately administered services, provision identical versioned snapshots to both, and configure the browser to call both origins. Do not call that production-grade privacy while the operator can observe both shares.
 
