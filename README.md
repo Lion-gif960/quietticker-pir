@@ -64,6 +64,17 @@ The repo also includes `mirror.js`, a standalone mirror service suitable for two
 
 On the web app service, set `MIRROR_1_URL` and `MIRROR_2_URL` to the two public HTTPS mirror origins. The browser then sends one share to each `/api/query`. Leave both variables unset for the all-in-one local demonstration. Avoid assigning both mirror deployments to the same logging or administration boundary if defending a non-collusion guarantee.
 
+## Deploying on Vercel
+
+The Vercel deployment uses the files in `api/` as serverless functions and `public/` as the static website. The original `server.js` remains the simple local development server (`npm start`).
+
+1. Import this GitHub repository into Vercel as a new project. Keep the project root at the repository root and use the **Other** framework preset with `public` as the output directory (also set in `vercel.json`).
+2. Deploy one web project. Its API includes `/api/info`, `/api/server1`, and `/api/server2`, so it works as an initial smoke demo.
+3. For separate mirror endpoints, create two more Vercel projects from this same repository. In the first, set `MIRROR_ID=1`; in the second, set `MIRROR_ID=2`. Both expose `/api/query`. Set `ALLOWED_ORIGIN` on each mirror project to the exact HTTPS origin of the web project.
+4. In the web project, set `MIRROR_1_URL` and `MIRROR_2_URL` to the two mirror project origins, without a trailing slash. Redeploy the web project after changing environment variables.
+
+Separate Vercel projects give the demo separate endpoints, but projects controlled from the same Vercel account are still under one operator's control. Do not claim they prove independent administration or a real-world non-collusion guarantee.
+
 ## Files
 
 - `server.js` — web app server, local demo mirror routes, and sample database.
