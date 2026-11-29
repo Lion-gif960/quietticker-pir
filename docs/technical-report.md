@@ -2,7 +2,7 @@
 
 ## Abstract
 
-QuietTicker is a browser-based educational prototype for retrieving a stock record from a replicated public database using a simple two-server XOR private information retrieval (PIR) construction. The client turns its selected row into two random-looking bit-vector queries, sends one to each mirror endpoint, and XORs the returned byte strings to reconstruct the record. For either server alone, the query distribution is independent of the selected row. The guarantee depends on non-collusion and matching database snapshots. The current implementation is a protocol demonstration: its two routes share one process and one operator, and its prices are fixed examples rather than live quotes.
+QuietTicker is a browser-based educational prototype for retrieving a stock record from a replicated public database using a simple two-server XOR private information retrieval (PIR) construction. The client turns its selected row into two random-looking bit-vector queries, sends one to each mirror endpoint, and XORs the returned byte strings to reconstruct the record. For either server alone, the query distribution is independent of the selected row. The production web app is configured with two HTTPS mirror project URLs, and all eight sample rows were retrieved successfully through the live interface on 2026-11-29. The group reports that Mirror 2 is managed from another person's Vercel account; this demonstrates a separate account boundary but does not prove that operators never share information. Prices are fixed examples, not live quotes.
 
 ## 1. Problem and objective
 
@@ -22,7 +22,7 @@ This is a privacy property about the **database index**. It does not conceal the
 
 The protocol’s intended model is two honest-but-curious servers. Each follows the response algorithm but may inspect its own query. A single server must not learn the target index. The servers are assumed not to exchange queries and must have identical row order and contents. The client and browser runtime are assumed to execute the JavaScript correctly, including `crypto.getRandomValues`.
 
-The current classroom deployment does not satisfy operator independence: both routes execute in one Node process and share the same data. Therefore, the demonstration explains the mathematical guarantee but cannot make a real-world claim that the servers cannot collude. A malicious server can return an incorrect answer; this basic protocol has no proof or verification mechanism to detect arbitrary tampering. Network observers can see metadata unless protected by HTTPS, and the hosting platform may keep access logs.
+The local fallback places both routes in one Node process. The production web app is configured to call two separately deployed HTTPS mirror URLs. The group reports that the second mirror is operated from a different person's Vercel account. All eight live lookups succeeded, which verifies end-to-end integration and that the tested records matched. Account separation is an operational measure, not cryptographic proof of non-collusion; the protocol still assumes the operators do not compare queries. A malicious server can return an incorrect answer; this basic protocol has no proof or verification mechanism to detect arbitrary tampering. Network observers may see metadata, and hosting platforms may retain access logs.
 
 ### Security goals and exclusions
 
@@ -59,11 +59,11 @@ flowchart LR
   C -->|a1 XOR a2 = D_i| U
 ```
 
-In local demo mode, the labels Mirror A and Mirror B represent routes in the same process. The included `mirror.js` can run as two separately deployed services; production-style use should place them under separate operators or at least separate accounts, credentials, logs, and network boundaries. Both should receive a versioned database snapshot. The web app switches to these services when both mirror URLs are configured.
+In local demo mode, the labels Mirror A and Mirror B represent routes in the same process. The included `mirror.js` and Vercel API routes can run as separate mirror projects. The live web app has both mirror URLs configured and completed all eight sample lookups through the canonical production origin. The group reports that Mirror 2 is managed from another person's Vercel account; separate dashboard access is useful operational separation but cannot prove that operators never collude. Both mirrors must keep identical row order and contents. A deployment-specific Vercel preview origin is not allowed by the current mirror CORS setting; use `https://quietticker-pir.vercel.app` for the demo.
 
 ## 5. Implementation choices
 
-- **Runtime:** Node.js built-in HTTP server; no third-party runtime dependencies.
+- **Runtime:** Node.js built-in HTTP server for local runs; the deployed Vercel API routes use Node.js serverless functions. No third-party runtime dependencies are needed.
 - **Client:** semantic HTML, responsive CSS, and browser JavaScript.
 - **Randomness:** `crypto.getRandomValues` generates one random byte per database row; the low bit becomes the query bit. The `Math.random` API is not used for protocol randomness.
 - **Encoding:** records are JSON UTF-8 bytes padded to 256 bytes. This fixed width allows bytewise XOR and predictable response size.
@@ -81,18 +81,18 @@ After a lookup, the collusion button XORs the two query shares. The resulting on
 
 ### Evaluation results
 
-No execution results are claimed in this draft report. Before submission, complete `docs/evaluation-plan.md`, record the environment and observed results, and replace this section with actual evidence (screenshots or concise output). The planned checks cover correctness for every row, uniform single-server distributions by exhaustive enumeration at a small database size, the collusion attack, and invalid-input handling.
+The evaluation record is in `docs/evaluation-plan.md`. On 2026-11-29, the live production interface returned matching records for all eight symbols through the configured mirror URLs. The collusion control revealed ORCL as row 8 with a one-hot vector. A local exhaustive enumeration covered 256 random masks for each of eight targets (2,048 target-mask pairs); both server-query histograms contained every 8-bit vector exactly once per target, and every reconstructed byte record matched. Direct handler-level checks returned 400 for a missing vector, incorrect length, and non-binary value, 405 for GET, and 200 for a valid query. These malformed-input checks used mock request/response objects rather than deployed HTTP requests. A 4.6 MiB JSON POST to Mirror 2 returned HTTP 413 from Vercel; this verifies rejection at that size, not the exact limit. Hosting log retention remains unchecked.
 
 ### Attack surface and mitigations
 
 | Surface | Risk | Current handling / limitation |
 | --- | --- | --- |
-| Query share | A query could reveal the target if randomness is biased | Web Crypto random bytes; validate with the distribution check |
-| Both server shares | Collusion reveals the one-hot target | Demonstrated in the UI; mitigated operationally through independent operators and controls |
-| Database synchronization | Different snapshots can produce incorrect results | Static common in-memory snapshot in demo; production requires versioned snapshot distribution and consistency checks |
+| Query share | A query could reveal the target if randomness is biased | Web Crypto random bytes; the n=8 exhaustive distribution check passed |
+| Both server shares | Collusion reveals the one-hot target | Demonstrated in the UI; Mirror 2 is reported to use a separate account, but non-collusion is not technically enforced |
+| Database synchronization | Different snapshots can produce incorrect results | All eight production results matched the static database; ongoing synchronization still requires matching snapshots |
 | Malicious response | A server can corrupt its answer | Not detected by this simple protocol; out of scope, state limitation clearly |
 | Request metadata | IP, timing, and service usage may identify a user | HTTPS protects transport; PIR does not provide anonymity; platform logging needs review |
-| API input | Malformed input may cause errors or excess work | Exact bit length and value validation, request-size cap |
+| API input | Malformed input may cause errors or excess work | Exact bit length/value validation; the local server caps bodies at 16 KiB. Vercel rejected the tested 4.6 MiB POST with HTTP 413; exact threshold was not measured |
 | Record encoding | Too-long row or mismatched fixed width breaks reconstruction | Startup width guard and constant width; schema changes require coordinated update |
 
 This prototype has no timing-leak experiment. The server work is a full scan over the eight rows with a fixed-width XOR loop, but deployment and network timing may vary. Do not claim timing side-channel resistance from this observation.
@@ -103,11 +103,11 @@ Each request sends `n` bits to each server. Each server scans the database and X
 
 ## 8. Deployment and operations
 
-The Node server reads the host-provided `PORT` environment variable and binds to `0.0.0.0`. A compatible host can use `npm start`. Public deployment should use HTTPS, disable request-body capture where possible, keep the database snapshot version consistent, and avoid routing both shares to the same operational team if the project claims independent-server privacy. The GitHub URL and public application URL must be added to the course Topic Selection Sheet once created; they are not available in this draft.
+The Node server reads the host-provided `PORT` environment variable and binds to `0.0.0.0`. A compatible host can use `npm start`. The live Vercel app is at `https://quietticker-pir.vercel.app`; Mirror 1 is at `https://quietticker-mirror-1.vercel.app` and Mirror 2 is at `https://quietticker-mirror2.vercel.app`. The GitHub repository is `https://github.com/Lion-gif960/quietticker-pir`. The production app completed all eight sample lookups over HTTPS. The canonical app origin must be used because the mirror CORS allowlist rejects the deployment-specific preview origin. Hosting log retention was not reviewed and remains a deployment check. Add the repository and hosted app URLs to the course Topic Selection Sheet.
 
 ## 9. Conclusion
 
-QuietTicker demonstrates how two random-looking query shares can retrieve one row while hiding the target from either server considered alone. Correctness follows from the XOR identity; privacy follows from the uniform query distribution; collusion breaks privacy immediately. The current application is an educational single-process prototype with fixed sample data. Separate server administration, actual security evaluation evidence, and a public deployment remain necessary before claiming all course expectations are met.
+QuietTicker demonstrates how two random-looking query shares can retrieve one row while hiding the target from either server considered alone. Correctness follows from the XOR identity; privacy follows from the uniform query distribution; collusion breaks privacy immediately. The production app and both configured mirror endpoints are live, and the tested interface retrieved all eight fixed sample records. Mirror 2 is reported to be managed from a second person's Vercel account, but operator non-collusion is an assumption rather than a property the code can prove. Remaining submission tasks are to review host logging, test the presentation network/device and mobile layout, add the links and team details to the Topic Selection Sheet, and include group/course/instructor details on the presentation cover.
 
 ## References
 

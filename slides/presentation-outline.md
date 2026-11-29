@@ -1,23 +1,17 @@
-# Presentation outline
+# QuietTicker - Five-Slide Presentation
 
-Use these as visual prompts, not a script to read. Replace placeholders and rehearse the live interaction.
+Use the slides as prompts rather than reading them aloud. Add team, course, and instructor details to the cover before presenting.
 
-1. **QuietTicker: private stock lookup** — One sentence: retrieve one public stock record without revealing its row to either single server. Team/course details.
-2. **The ordinary lookup leaks the symbol** — Show a direct `/stocks/AAPL` request and what the server learns. Ask the room what information the server needs to answer.
-3. **The two-server assumption** — Show two matching copies of the same ordered database. Label each server curious but non-colluding; state that one operator running both routes is only a demo.
-4. **A target becomes two shares** — Explain `q1 = r` and `q2 = r XOR e_i`. Use a concrete three-row example. Avoid a wall of equations.
-5. **Replies cancel to the selected row** — Show each mirror XORing rows and the browser XORing answers. Point out the cancellation identity.
-6. **Live lookup** — Choose a real input in the deployed interface, retrieve the sample record, and describe what travels over each API. Be clear that sample prices are static.
-7. **Collusion attack** — Click the demo and show `q1 XOR q2` revealing a one-hot target. Explain why separate administration matters.
-8. **What the prototype protects and misses** — Target-index privacy per server versus metadata, malicious answers, availability, and live data. State the single-process limitation.
-9. **Evaluation and trade-offs** — Insert measured correctness/distribution/input-validation outcomes; show communication and full-scan cost grows with row count. Do not present planned checks as results.
-10. **Next steps and defense** — Separate server deployments, synchronize versioned data, HTTPS, logging review, add actual public URLs. End with one key assumption and invite questions.
+1. **QuietTicker** - Introduce the goal: retrieve a selected stock row without either mirror learning the target by itself.
+2. **Two query shares** - Explain `q1 = r` and `q2 = r XOR e_i`. A single share is uniformly random for every target.
+3. **Live demonstration** - Open `https://quietticker-pir.vercel.app`, choose a symbol, retrieve the fixed sample record, and explain that the browser combines both mirror replies.
+4. **Collusion and limits** - Show the collusion button and the one-hot vector. State that separate account ownership is reported but does not prove non-collusion. PIR does not hide IP/timing metadata or verify dishonest replies.
+5. **Implementation and evidence** - Summarize Web Crypto randomness, Node.js API routes, 8/8 live lookups, 2,048 local target-mask cases, malformed-vector checks, and the 4.6 MiB request rejected with HTTP 413. Point to the GitHub repository and invite questions.
 
-## Speaker practice prompts
+## Speaker prompts
 
-- Why does changing `r` to `r XOR e_i` keep the second query random-looking?
-- What does a server learn if it sees only its own share?
-- What exact vector do colluding servers compute?
-- Why does a database mismatch break correctness?
-- What information does PIR leave exposed?
-- Why is this implementation not yet a genuine two-operator deployment?
+- Why is `q2` still random-looking to one mirror?
+- What does `q1 XOR q2` reveal if the mirrors collude?
+- Why must both mirrors have identical row order and values?
+- What does PIR leave visible besides the selected stock?
+- Which tests were live and which were local?

@@ -2,7 +2,7 @@
 
 QuietTicker is an educational stock lookup prototype demonstrating simple information-theoretic two-server private information retrieval (PIR). The client selects a row locally, creates two query shares, sends one share to each mirror endpoint, and XORs the replies to recover the selected record.
 
-> **Demo only:** prices are fixed sample values, not live quotes. The two API routes run in one Node process and share one in-memory database. This demonstrates the protocol, but it does not establish operational independence or protect metadata such as IP address and request timing.
+> **Educational prototype:** prices are fixed sample values, not live quotes. The local fallback runs both API routes in one process. The production web app is configured to call two separate HTTPS mirror project URLs; the group reports Mirror 2 is managed from another person's Vercel account. That account boundary does not prove the operators never compare information. PIR also does not hide metadata such as IP address or request timing.
 
 ## Run locally
 
@@ -34,7 +34,7 @@ flowchart LR
 
 The browser creates `q1 = r` and `q2 = r XOR e_i`, where `e_i` identifies the selected row. Each mirror returns the XOR of its selected database rows; the browser XORs those answers to recover the record.
 
-In this classroom build, A and B are routes in the same process. For a deployment that demonstrates independent trust domains, move the endpoints to separately administered services, provision identical versioned snapshots to both, and configure the browser to call both origins. Do not call that production-grade privacy while the operator can observe both shares.
+The local fallback runs A and B as routes in the same process. The production web app is configured to call separate mirror URLs, and all eight sample rows were successfully retrieved through the live interface. The group reports that Mirror 2 is managed from another person's Vercel account. Separate account access is a useful operational boundary, but the code cannot prove the operators never collude. Both mirrors must keep identical row order and contents. Use the canonical app origin for the demo because mirror CORS does not allow deployment-specific preview URLs.
 
 ## Security and limitations
 
@@ -49,7 +49,7 @@ In this classroom build, A and B are routes in the same process. For a deploymen
 
 ## Security demonstrations
 
-The UI includes a collusion demonstration that computes `q₁ ⊕ q₂` after a lookup. That vector is one-hot and directly identifies the requested row. A complete evaluation should additionally verify correctness for every sample row, confirm query-length validation, and check the privacy invariant by enumerating target indices and query distributions. Those checks are included in `docs/evaluation-plan.md` as repeatable manual steps; do not describe them as completed until performed.
+The UI includes a collusion demonstration that computes `q₁ ⊕ q₂` after a lookup. That vector is one-hot and directly identifies the requested row. The evaluation record in `docs/evaluation-plan.md` reports all eight live lookups, exhaustive enumeration of the n=8 privacy invariant, the live collusion demonstration, and handler-level malformed-query checks. The malformed-query checks were local direct calls, not remote HTTP requests. A 4.6 MiB JSON POST to Mirror 2 was rejected by Vercel with HTTP 413; hosting request-log retention still needs review.
 
 ## API
 
@@ -66,9 +66,9 @@ On the web app service, set `MIRROR_1_URL` and `MIRROR_2_URL` to the two public 
 
 ## Deploying on Vercel
 
-The Vercel deployment uses the files in `api/` as serverless functions and `public/` as the static website. `vercel.json` pins the Framework Preset to **Other** so Vercel does not mistake the browser's `public/app.js` for a Node server. The API handlers still run on Vercel's Node.js runtime. The original `server.js` remains the simple local development server (`npm start`).
+The Vercel deployment uses files in `api/` as serverless functions and `public/` as the static website. `vercel.json` disables framework auto-detection and sets `public` as the output directory; the API handlers still run on Vercel's Node.js runtime. The original `server.js` remains the local development server (`npm start`).
 
-1. Import this GitHub repository into Vercel as a new project. Keep the project root at the repository root. `vercel.json` selects the **Other** framework preset and sets `public` as the output directory.
+1. Import this GitHub repository into Vercel as a new project. Keep the project root at the repository root. The repository's `vercel.json` sets the output directory and serverless API configuration.
 2. Deploy one web project. Its API includes `/api/info`, `/api/server1`, and `/api/server2`, so it works as an initial smoke demo.
 3. For separate mirror endpoints, create two more Vercel projects from this same repository. In the first, set `MIRROR_ID=1`; in the second, set `MIRROR_ID=2`. Both expose `/api/query`. Set `ALLOWED_ORIGIN` on each mirror project to the exact HTTPS origin of the web project.
 4. In the web project, set `MIRROR_1_URL` and `MIRROR_2_URL` to the two mirror project origins, without a trailing slash. Redeploy the web project after changing environment variables.
@@ -86,7 +86,9 @@ Separate Vercel projects give the demo separate endpoints, but projects controll
 
 ## Deployment and course hand-in
 
-The app listens on `process.env.PORT` and binds to `0.0.0.0`, which is suitable for common Node hosting platforms. Connect this folder to a GitHub repository and configure the host’s start command as `npm start`. Before submission, add the final repository and hosted application links to the Topic Selection Sheet. The repo URL, hosted URL, team members, course, instructor, and actual test results have not been supplied, so they are intentionally not fabricated here.
+The production web app is `https://quietticker-pir.vercel.app`. Mirror 1 is `https://quietticker-mirror-1.vercel.app`; Mirror 2 is `https://quietticker-mirror2.vercel.app`. The GitHub repository is `https://github.com/Lion-gif960/quietticker-pir`. Use the canonical app URL for live demo lookups; a deployment-specific Vercel preview URL is not on the mirrors' CORS allowlist. The group reports that Mirror 2 is operated from a separate person's Vercel account, but operator non-collusion cannot be verified by the app.
+
+The app listens on `process.env.PORT` and binds to `0.0.0.0`, which is suitable for common Node hosting platforms. Add the repository and hosted application links to the Topic Selection Sheet. Add team members, course, and instructor details to the presentation cover; those details and the course sheet have not been supplied here.
 
 ## References
 

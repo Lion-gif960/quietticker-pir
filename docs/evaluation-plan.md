@@ -1,43 +1,32 @@
-# Evaluation and demonstration checklist
+# Evaluation and demonstration record
 
-Record the date, Node version, browser, hosting environment, and observed outcome for every check. Do not mark a check as passed until you perform it and save evidence.
+Evaluation date: 2026-11-29. The listed prices are fixed demonstration data, not live market quotes.
 
-## Functional demonstration
+## Results
 
-1. Start the app and open it in a desktop browser and a narrow mobile viewport.
-2. Use the walkthrough, retrieve each of the eight symbols, and compare the displayed symbol, company, and price with the static database in `server.js`.
-3. Confirm the symbol name is absent from both POST request bodies; each body should contain only the bit vector.
-4. Inspect the response: each API returns a base64-encoded fixed-width byte string.
+| Check | Environment and method | Observed result | Status |
+| --- | --- | --- | --- |
+| Live retrieval for all eight rows | Production app at `https://quietticker-pir.vercel.app`; browser-driven lookups through the configured mirror URLs | 8/8 selected symbols returned the matching company and price from the static database | Passed |
+| Single-server query distribution and reconstruction | Local Node.js v26.13.1 exhaustive enumeration using the project database and XOR function | For each of 8 targets, all 256 random masks were enumerated (2,048 target-mask pairs). Each server's histogram contained each 8-bit query exactly once per target; every reconstructed byte record matched the target row | Passed |
+| Collusion demonstration | Production UI; selected ORCL | UI showed `q1 XOR q2 = [0,0,0,0,0,0,0,1]`, revealing row 8 (ORCL) | Passed |
+| Query validation | Local direct calls to the deployed handler logic with mock request/response objects | Valid 8-bit query: 200; missing vector, wrong length, and non-binary value: 400; GET: 405 | Passed at handler level; not a remote HTTP test |
+| Oversized request | Sent a 4.6 MiB JSON POST to Mirror 2 `/api/query` | Vercel rejected the request with HTTP 413 Payload Too Large. This confirms rejection at the tested size, not the exact limit or behavior for smaller large requests | Passed for tested size |
+| Hosted route reachability | Browser GET to each mirror's `/api/query` | Both routes returned `{"error":"Method not allowed"}`, as expected for GET navigation; the production lookup then succeeded using both configured URLs | Passed for reachability and integration |
+| HTTPS production smoke check | Canonical production origin `https://quietticker-pir.vercel.app` | Page loaded and completed all eight lookups over HTTPS | Passed |
+| Runtime log review | Vercel deployment log view, checked 2026-11-29 | Dashboard reported no runtime logs in the last 30 minutes. This does not establish what request metadata the platform retains elsewhere | Partial; request-log and retention settings remain unchecked |
+| Request bodies exclude the symbol | Source review of `public/app.js` | Each POST body is built as `{query: q1}` or `{query: q2}`; no symbol field is included. No browser network capture was saved | Source-reviewed; capture not performed |
+| Preview-origin behavior | Deployment-specific Vercel URL, then canonical production URL | Deployment-specific alias showed `Failed to fetch`; the canonical origin succeeded. Mirror CORS is configured for the canonical site origin | Confirmed; use the canonical URL for the demo |
 
-## Privacy invariant
+## Still to verify before submission
 
-For a small `n` (for example, the demo’s `n=8`), enumerate every possible random vector `r` and every target `i`. For each server separately, count each query vector. For each target, the histogram should have exactly one occurrence of every vector. This provides empirical confirmation of the construction’s distribution; the algebraic argument in the report is the general proof.
+- Confirm the two hosting dashboards and logs are controlled separately. The group reports Mirror 2 is controlled from another person's Vercel account; a successful lookup proves integration, not that operators never share access or information.
+- Review Vercel request-log and retention settings for query-body retention. The runtime-log view was empty, but that does not verify other log sources or retention settings.
+- Test the collusion button on the phone and from the presentation-room network/device. The supplied mobile screenshots show the responsive layout and META lookup; the collusion button still needs to be clicked on the phone.
+- Add the GitHub and canonical hosted-app URLs to the course Topic Selection Sheet. The sheet and team/course/instructor details were not provided here.
 
-## Attack demonstration
+## Demonstration sequence
 
-1. Retrieve any symbol.
-2. Select **Simulate collusion**.
-3. Confirm `q₁ XOR q₂` is one-hot and points to the chosen row.
-4. In the oral defense, explain that the individual server sees one share only; the attack assumes both shares are combined.
-
-## Input validation
-
-Submit requests with a missing vector, wrong vector length, a value other than 0/1, and an oversized body. Confirm the service returns an error without crashing. Save observed status codes and response messages.
-
-## Deployment readiness
-
-- Confirm the public app uses HTTPS.
-- Confirm the two servers have byte-for-byte matching ordered snapshots (not true of the current single-process educational demo as an independence claim).
-- Check hosting request logs and ensure query bodies are not retained in access logs.
-- Confirm deployed pages work on a second network/device and during the in-class presentation.
-- Record repository URL and hosted URL on the Topic Selection Sheet.
-
-## Results record template
-
-| Check | Environment | Expected | Observed | Evidence |
-| --- | --- | --- | --- | --- |
-| Correct retrieval for all rows | Fill in | Every result matches the static row | Not run | Add screenshot/notes |
-| Uniform query distribution | Fill in | Equal histogram for every target | Not run | Add script output/table |
-| Collusion reveals index | Fill in | XOR shares produce one-hot target | Not run | Add screenshot |
-| Invalid query rejection | Fill in | Error response; server remains available | Not run | Add response notes |
-| Hosted HTTPS smoke check | Fill in | UI and both APIs respond over HTTPS | Not run | Add URL and date |
+1. Open `https://quietticker-pir.vercel.app` (the canonical production URL, not a deployment-specific preview URL).
+2. Choose a stock and click **Retrieve privately**. Explain that the browser sends a bit-vector share to each mirror and combines the replies.
+3. Click **Simulate collusion**. Point out that combining the shares reveals the selected row.
+4. State that prices are fixed examples and that the non-collusion assumption depends on separate operational control.
